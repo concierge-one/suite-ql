@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.2.1
+
+### Generated repositories are registered under Spring Boot DevTools
+
+`lxrin-ql-spring` read the repository index `META-INF/lxrin-ql/repositories` and loaded the
+repository classes with its own class loader. Under Spring Boot DevTools, the library is in
+the base class loader, while the application's classes and resources are only in the restart
+class loader. The repositories were skipped without a message, and the application failed to
+start with "No qualifying bean of type 'UserRepository'".
+
+- The index and the classes are now read with the bean factory's class loader, both for the
+  automatic registration and for `@EnableLxrinRepositories`.
+- A repository listed in an index that cannot be loaded is logged as a warning, with the class
+  name and the class loader, instead of being skipped silently.
+- The `META-INF/spring-devtools.properties` workaround is no longer needed.
+
 ## 3.2.0
 
 Fixes and features from integrating 3.0 and 3.1 into a Spring Boot 4 project. Two changes
