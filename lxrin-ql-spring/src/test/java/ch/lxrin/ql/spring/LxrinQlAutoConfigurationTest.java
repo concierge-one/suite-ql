@@ -7,19 +7,29 @@ import ch.lxrin.ql.runtime.QueryContext;
 import ch.lxrin.ql.types.JsonCodec;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.postgresql.ds.PGSimpleDataSource;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.sql.DataSource;
+import java.io.IOException;
+import java.net.URL;
+import java.net.URLClassLoader;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@ExtendWith(OutputCaptureExtension.class)
 class LxrinQlAutoConfigurationTest {
 
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -83,5 +93,20 @@ class LxrinQlAutoConfigurationTest {
             registry.register(StringBuilder.class, new StringBuilder("x"));
             assertEquals("x", registry.get(StringBuilder.class).toString());
         });
+    }
+
+    @Test
+    void readsTheIndexWithTheBeanClassLoaderAndWarnsAboutMissingClasses(@TempDir Path dir, CapturedOutput output) throws IOException {
+        Path index = dir.resolve(RepositoryRegistrar.INDEX);
+        Files.createDirectories(index.getParent());
+        Files.writeString(index, "com.example.MissingRepository\n");
+        try (URLClassLoader loader = new URLClassLoader("app", new URL[]{dir.toUri().toURL()}, getClass().getClassLoader())) {
+            runner.withClassLoader(loader).run(ctx -> {
+                assertNull(ctx.getStartupFailure());
+                assertFalse(ctx.containsBean("missingRepository"));
+            });
+        }
+        assertTrue(output.getAll().contains("com.example.MissingRepository"), output.getAll());
+        assertTrue(output.getAll().contains("cannot be loaded with"), output.getAll());
     }
 }

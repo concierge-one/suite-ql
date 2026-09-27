@@ -77,7 +77,7 @@ not, and neither does `USERS.EMAIL.plus(1)`.
 
 ## Modules
 
-| Artifact (`ch.lxrin:…:3.2.0`) | What it is | Dependencies |
+| Artifact (`ch.lxrin:…:3.2.1`) | What it is | Dependencies |
 |---|---|---|
 | `lxrin-ql-core` | DSL, types, runtime, entities, repositories, `BEANS`, extension points | none |
 | `lxrin-ql-codegen` | Reads the schema from PostgreSQL and generates tables, rows, entities and repositories; CLI | PostgreSQL JDBC, Testcontainers, Flyway |
@@ -154,7 +154,7 @@ pluginManagement {
 ```kotlin
 plugins {
     java
-    id("ch.lxrin.ql.codegen") version "3.2.0"     // adds lxrin-ql-core to implementation
+    id("ch.lxrin.ql.codegen") version "3.2.1"     // adds lxrin-ql-core to implementation
 }
 
 lxrinQl {
@@ -166,9 +166,9 @@ lxrinQl {
 }
 
 dependencies {
-    implementation("ch.lxrin:lxrin-ql-spring:3.2.0")   // optional: Spring Boot 4
+    implementation("ch.lxrin:lxrin-ql-spring:3.2.1")   // optional: Spring Boot 4
     runtimeOnly("org.postgresql:postgresql:42.7.13")
-    testImplementation("ch.lxrin:lxrin-ql-test:3.2.0")
+    testImplementation("ch.lxrin:lxrin-ql-test:3.2.1")
 }
 ```
 
@@ -177,7 +177,7 @@ dependencies {
 ```groovy
 plugins {
     id 'java'
-    id 'ch.lxrin.ql.codegen' version '3.2.0'       // adds lxrin-ql-core to implementation
+    id 'ch.lxrin.ql.codegen' version '3.2.1'       // adds lxrin-ql-core to implementation
 }
 
 lxrinQl {
@@ -189,9 +189,9 @@ lxrinQl {
 }
 
 dependencies {
-    implementation 'ch.lxrin:lxrin-ql-spring:3.2.0'     // optional: Spring Boot 4
+    implementation 'ch.lxrin:lxrin-ql-spring:3.2.1'     // optional: Spring Boot 4
     runtimeOnly 'org.postgresql:postgresql:42.7.13'
-    testImplementation 'ch.lxrin:lxrin-ql-test:3.2.0'
+    testImplementation 'ch.lxrin:lxrin-ql-test:3.2.1'
 }
 ```
 
@@ -205,7 +205,7 @@ The complete `lxrinQl { }` block in both DSLs is in
     <dependency>
         <groupId>ch.lxrin</groupId>
         <artifactId>lxrin-ql-core</artifactId>
-        <version>3.2.0</version>
+        <version>3.2.1</version>
     </dependency>
 </dependencies>
 
@@ -214,7 +214,7 @@ The complete `lxrinQl { }` block in both DSLs is in
         <plugin>
             <groupId>ch.lxrin</groupId>
             <artifactId>lxrin-ql-maven-plugin</artifactId>
-            <version>3.2.0</version>
+            <version>3.2.1</version>
             <executions>
                 <execution>
                     <goals><goal>generate</goal></goals>   <!-- bound to generate-sources -->

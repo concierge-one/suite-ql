@@ -61,6 +61,12 @@ sourceSets.test {
     resources.srcDir(generateSchemaCode.map { generatedResources })
 }
 
+// An application that the tests start in a separate class loader, like the restart class loader of Spring Boot
+// DevTools. Its classes and its repository index are deliberately not on the test runtime classpath.
+val restartApp: SourceSet = sourceSets.create("restartApp") {
+    compileClasspath += sourceSets.test.get().output + sourceSets.test.get().compileClasspath
+}
+
 // The consumer projects use the artifacts of this build from a file repository.
 val publishedModules = listOf(":lxrin-ql-bom", ":lxrin-ql-core", ":lxrin-ql-codegen", ":lxrin-ql-gradle-plugin", ":lxrin-ql-maven-plugin")
 
@@ -71,6 +77,9 @@ tasks.test {
     systemProperty("org.springframework.boot.logging.LoggingSystem", "none")
     publishedModules.forEach { dependsOn("$it:publishAllPublicationsToIntegrationTestRepository") }
     inputs.dir("consumers").withPathSensitivity(PathSensitivity.RELATIVE)
+    dependsOn(restartApp.output)
+    inputs.files(restartApp.output).withPropertyName("restartApp").withNormalizer(ClasspathNormalizer::class.java)
+    systemProperty("lxrin.restartApp", restartApp.output.files.joinToString(File.pathSeparator) { it.absolutePath })
     systemProperty("lxrin.consumers", layout.projectDirectory.dir("consumers").asFile.absolutePath)
     systemProperty("lxrin.root", rootProject.layout.projectDirectory.asFile.absolutePath)
     inputs.file(rootProject.layout.projectDirectory.file(".github/scripts/check-plugin-portal.sh"))

@@ -50,7 +50,7 @@ Kotlin DSL (`build.gradle.kts`):
 ```kotlin
 plugins {
     java
-    id("ch.lxrin.ql.codegen") version "3.2.0"
+    id("ch.lxrin.ql.codegen") version "3.2.1"
 }
 
 lxrinQl {
@@ -72,7 +72,7 @@ Groovy DSL (`build.gradle`):
 ```groovy
 plugins {
     id 'java'
-    id 'ch.lxrin.ql.codegen' version '3.2.0'
+    id 'ch.lxrin.ql.codegen' version '3.2.1'
 }
 
 lxrinQl {
