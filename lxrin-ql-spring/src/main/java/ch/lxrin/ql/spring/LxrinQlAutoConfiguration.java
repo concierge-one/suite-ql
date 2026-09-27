@@ -10,6 +10,7 @@ import ch.lxrin.ql.spi.TablePolicy;
 import ch.lxrin.ql.types.JsonCodec;
 import io.micrometer.observation.ObservationRegistry;
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.BeanClassLoaderAware;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
@@ -29,6 +30,7 @@ import org.springframework.context.event.ContextRefreshedEvent;
 import org.springframework.context.event.SmartApplicationListener;
 import org.springframework.context.ApplicationEvent;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.util.ClassUtils;
 import tools.jackson.databind.json.JsonMapper;
 
 import javax.sql.DataSource;
@@ -95,17 +97,28 @@ public class LxrinQlAutoConfiguration {
     /** Registers the generated repositories listed in {@code META-INF/lxrin-ql/repositories}. */
     @Bean
     public static BeanDefinitionRegistryPostProcessor lxrinRepositoryIndexRegistrar() {
-        return new BeanDefinitionRegistryPostProcessor() {
-            @Override
-            public void postProcessBeanDefinitionRegistry(BeanDefinitionRegistry registry) throws BeansException {
-                RepositoryRegistrar.registerIndexed(registry, LxrinQlAutoConfiguration.class.getClassLoader());
-            }
+        return new RepositoryIndexRegistrar();
+    }
 
-            @Override
-            public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) throws BeansException {
-                // nothing to do
-            }
-        };
+    /** Reads the index with the bean factory's class loader (the restart class loader under DevTools). */
+    static final class RepositoryIndexRegistrar implements BeanDefinitionRegistryPostProcessor, BeanClassLoaderAware {
+
+        private ClassLoader classLoader = ClassUtils.getDefaultClassLoader();
+
+        @Override
+        public void setBeanClassLoader(ClassLoader classLoader) {
+            this.classLoader = classLoader;
+        }
+
+        @Override
+        public void postProcessBeanDefinitionRegistry(BeanDefinitionRegistry registry) throws BeansException {
+            RepositoryRegistrar.registerIndexed(registry, classLoader);
+        }
+
+        @Override
+        public void postProcessBeanFactory(ConfigurableListableBeanFactory beanFactory) throws BeansException {
+            // nothing to do
+        }
     }
 
     /** Sets the default context and lets {@code BEANS} delegate to the application context. */

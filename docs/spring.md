@@ -5,14 +5,14 @@ provided by your application.
 
 ```kotlin
 dependencies {
-    implementation("ch.lxrin:lxrin-ql-spring:3.2.0")
+    implementation("ch.lxrin:lxrin-ql-spring:3.2.1")
     implementation("org.springframework.boot:spring-boot-starter-jdbc")
 }
 ```
 
 ```groovy
 dependencies {
-    implementation 'ch.lxrin:lxrin-ql-spring:3.2.0'
+    implementation 'ch.lxrin:lxrin-ql-spring:3.2.1'
     implementation 'org.springframework.boot:spring-boot-starter-jdbc'
 }
 ```
@@ -32,6 +32,11 @@ dependencies {
 - **Repositories become beans.** The generated repositories listed in
   `META-INF/lxrin-ql/repositories` are registered automatically; alternatively use
   `@EnableLxrinRepositories(basePackages = "com.example.db")`.
+  Both read the index and load the classes with the bean factory's class loader, so they
+  also work with Spring Boot DevTools. From 3.2.1 on, no `META-INF/spring-devtools.properties`
+  workaround (`restart.include..`) is needed; remove it when you upgrade. A repository that is
+  listed in an index but cannot be loaded is logged as a warning with the class name and the
+  class loader.
 - **Default context and `BEANS`.** When the context has started,
   `QueryContext.getDefault()` returns the bean (for the static `QL.*`), so
   `QL.createContribution(..)` works in any bean without injecting the context, and

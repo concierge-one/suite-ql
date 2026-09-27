@@ -2,11 +2,16 @@ package ch.lxrin.ql.spring;
 
 import ch.lxrin.ql.repository.ReadOnlyRepository;
 import ch.lxrin.ql.repository.TableRepository;
+import org.apache.commons.logging.Log;
+import org.apache.commons.logging.LogFactory;
+import org.springframework.beans.factory.BeanClassLoaderAware;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.support.BeanDefinitionRegistry;
 import org.springframework.beans.factory.support.RootBeanDefinition;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
+import org.springframework.context.ResourceLoaderAware;
 import org.springframework.context.annotation.ImportBeanDefinitionRegistrar;
+import org.springframework.core.io.ResourceLoader;
 import org.springframework.core.type.AnnotationMetadata;
 import org.springframework.core.type.filter.AssignableTypeFilter;
 import org.springframework.util.ClassUtils;
@@ -22,10 +27,29 @@ import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
 
-/** Registers LxrinQL repositories as beans: from {@link EnableLxrinRepositories} or from the generated index. */
-final class RepositoryRegistrar implements ImportBeanDefinitionRegistrar {
+/**
+ * Registers LxrinQL repositories as beans: from {@link EnableLxrinRepositories} or from the generated index.
+ * Classes and index files are loaded with the bean factory's class loader, not with the class loader of this
+ * library: under Spring Boot DevTools, the application's classes are only visible to the restart class loader.
+ */
+final class RepositoryRegistrar implements ImportBeanDefinitionRegistrar, BeanClassLoaderAware, ResourceLoaderAware {
 
     static final String INDEX = "META-INF/lxrin-ql/repositories";
+
+    private static final Log LOG = LogFactory.getLog(RepositoryRegistrar.class);
+
+    private ClassLoader classLoader = ClassUtils.getDefaultClassLoader();
+    private ResourceLoader resourceLoader;
+
+    @Override
+    public void setBeanClassLoader(ClassLoader classLoader) {
+        this.classLoader = classLoader;
+    }
+
+    @Override
+    public void setResourceLoader(ResourceLoader resourceLoader) {
+        this.resourceLoader = resourceLoader;
+    }
 
     @Override
     public void registerBeanDefinitions(AnnotationMetadata metadata, BeanDefinitionRegistry registry) {
@@ -33,16 +57,17 @@ final class RepositoryRegistrar implements ImportBeanDefinitionRegistrar {
         String[] packages = attributes == null ? new String[0] : (String[]) attributes.get("basePackages");
         if (packages.length == 0) packages = new String[]{ClassUtils.getPackageName(metadata.getClassName())};
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(false);
+        if (resourceLoader != null) scanner.setResourceLoader(resourceLoader);
         scanner.addIncludeFilter(new AssignableTypeFilter(TableRepository.class));
         scanner.addIncludeFilter(new AssignableTypeFilter(ReadOnlyRepository.class));
         Set<String> classes = new LinkedHashSet<>();
         for (String p : packages) {
             for (BeanDefinition candidate : scanner.findCandidateComponents(p)) classes.add(candidate.getBeanClassName());
         }
-        register(registry, classes, getClass().getClassLoader());
+        register(registry, classes, classLoader);
     }
 
-    /** Registers the repositories of the generated index files on the classpath. */
+    /** Registers the repositories of the generated index files visible to the given (the bean factory's) class loader. */
     static void registerIndexed(BeanDefinitionRegistry registry, ClassLoader loader) {
         Set<String> classes = new LinkedHashSet<>();
         try {
@@ -64,7 +89,9 @@ final class RepositoryRegistrar implements ImportBeanDefinitionRegistrar {
             try {
                 type = ClassUtils.forName(className, loader);
             } catch (ClassNotFoundException | LinkageError e) {
-                continue;   // listed in an index but not on this classpath
+                LOG.warn("LxrinQL repository " + className + " is listed in " + INDEX + " but cannot be loaded with "
+                        + loader + "; it is not registered as a bean", e);
+                continue;
             }
             if (java.lang.reflect.Modifier.isAbstract(type.getModifiers()) || alreadyDefined(registry, type)) continue;
             RootBeanDefinition definition = new RootBeanDefinition(type);
