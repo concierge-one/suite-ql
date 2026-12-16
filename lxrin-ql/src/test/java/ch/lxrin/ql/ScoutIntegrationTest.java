@@ -1,5 +1,6 @@
 package ch.lxrin.ql;
 
+import ch.lxrin.ql.entity.QlOptimisticLockException;
 import ch.lxrin.ql.entity.QlValidationException;
 import ch.lxrin.ql.runtime.QlException;
 import ch.lxrin.ql.testdb.RecordingDebugListener;
@@ -206,6 +207,84 @@ class ScoutIntegrationTest {
             assertFalse(repo.existsByKey(4L));
             assertEquals(3, repo.findAll().size());
             assertEquals(2, repo.findByKeys(List.of(1L, 2L, 77L)).size());
+        });
+    }
+
+    @Test
+    void optimisticLockingBetweenTwoSessions() {
+        Uc first = ScoutPostgres.inTransaction(() -> repo.findByKey(1L));
+        Uc second = ScoutPostgres.inTransaction(() -> repo.findByKey(1L));
+        assertEquals(0L, first.version());
+
+        first.setName("Alpha (first)");
+        ScoutPostgres.inTransaction(() -> repo.save(first));
+        assertEquals(1L, first.version()); // the entity carries the new version
+
+        second.setName("Alpha (second)");
+        QlOptimisticLockException e = assertThrows(QlOptimisticLockException.class,
+                () -> ScoutPostgres.inTransaction(() -> repo.save(second)));
+        assertEquals("uc", e.getTable());
+        assertEquals(1L, e.getKey());
+
+        Uc stored = ScoutPostgres.inTransaction(() -> repo.findByKey(1L));
+        assertEquals("Alpha (first)", stored.name());
+        assertEquals(1L, stored.version());
+
+        // saving again works and counts on
+        first.setName("Alpha (again)");
+        ScoutPostgres.inTransaction(() -> repo.save(first));
+        assertEquals(2L, first.version());
+    }
+
+    @Test
+    void optimisticLockingInSaveAll() {
+        List<Uc> stale = ScoutPostgres.inTransaction(() -> repo.findByKeys(List.of(1L, 2L)));
+        ScoutPostgres.inTransaction(() -> {
+            Uc beta = repo.findByKey(2L);
+            beta.setName("Beta (other session)");
+            repo.save(beta);
+        });
+        for (Uc uc : stale) {
+            uc.setName(uc.name() + " (stale)");
+        }
+        QlOptimisticLockException e = assertThrows(QlOptimisticLockException.class,
+                () -> ScoutPostgres.inTransaction(() -> repo.saveAll(stale)));
+        assertEquals(2L, e.getKey());
+        // the whole Scout transaction was rolled back, also the update of row 1
+        assertEquals("Alpha", ScoutPostgres.inTransaction(() -> repo.findByKey(1L).name()));
+
+        List<Uc> fresh = ScoutPostgres.inTransaction(() -> repo.findByKeys(List.of(1L, 2L)));
+        fresh.forEach(uc -> uc.setActive(false));
+        ScoutPostgres.inTransaction(() -> repo.saveAll(fresh));
+        assertEquals(List.of(1L, 2L), fresh.stream().map(Uc::version).toList());
+    }
+
+    @Test
+    void insertStartsAtVersionZeroAndCreateUpdateIncrements() {
+        ScoutPostgres.inTransaction(() -> {
+            Uc uc = repo.createEntity();
+            uc.setName("Epsilon");
+            repo.save(uc);
+            assertEquals(0L, uc.version());
+
+            Uc_ u = new Uc_("u");
+            QL.createUpdate(u, (c, b) -> c.set(u.active, false).where(eq(u.ucNr, uc.ucNr()))).execute();
+            QL.createUpdate(u, (c, b) -> c.set(u.active, true).where(eq(u.ucNr, uc.ucNr()))).execute();
+            assertEquals(2L, repo.findByKey(uc.ucNr()).version());
+        });
+    }
+
+    @Test
+    void tableWithoutVersionIsUnchanged() {
+        ScoutPostgres.inTransaction(() -> {
+            var texts = BEANS.get(UcTextRepository.class);
+            UcText a = texts.findByKey(1L);
+            UcText b = texts.findByKey(1L);
+            a.setText("A");
+            texts.save(a);
+            b.setText("B");
+            texts.save(b); // last write wins without @Version
+            assertEquals("B", texts.findByKey(1L).text());
         });
     }
 

@@ -20,7 +20,8 @@ import java.util.List;
  * }</pre>
  *
  * <p>An {@code UPDATE} without {@code where(..)} is refused unless {@link #all()} is called. The entity's
- * {@link QlEntityListener} runs before and after.</p>
+ * {@link QlEntityListener} runs before and after. A {@code @Version} column is incremented
+ * ({@code version = version + 1}) unless the statement sets it.</p>
  *
  * @param <E> the definition interface of the table
  */
@@ -125,6 +126,12 @@ public final class Update<E> {
             sql.unqualified(() -> a.column().appendTo(sql));
             sql.append(" = ").append(a.value());
         }
+        table.getModel().version().ifPresent(v -> {
+            if (assignments.stream().noneMatch(a -> a.column().nativeName().equals(v.nativeName()))) {
+                // @Version: count the change, without checking it
+                sql.append(", ").appendIdentifier(v.nativeName()).append(" = ").appendColumn(table, v.nativeName()).append(" + 1");
+            }
+        });
         for (int i = 0; i < from.size(); i++) {
             sql.append(i == 0 ? " FROM " : ", ");
             from.get(i).appendTableTo(sql);

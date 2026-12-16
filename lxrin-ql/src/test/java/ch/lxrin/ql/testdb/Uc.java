@@ -23,6 +23,7 @@ public interface Uc {
         String STATUS_UID = "status_uid";
         String CREATED_AT = "created_at";
         String CHANGED_AT = "changed_at";
+        String VERSION = "version";
     }
 
     @Id
@@ -30,7 +31,7 @@ public interface Uc {
     @Column(NativeNames.UC_NR)
     Long ucNr();
 
-    @Column(value = NativeNames.NAME, notNull = true, length = 200)
+    @Column(value = NativeNames.NAME, notNull = true, length = 200, unique = true)
     String name();
 
     @Column(value = NativeNames.ACTIVE, notNull = true)
@@ -47,6 +48,10 @@ public interface Uc {
 
     @Column(NativeNames.CHANGED_AT)
     Date changedAt();
+
+    @ch.lxrin.ql.annotation.Version
+    @Column(value = NativeNames.VERSION, notNull = true)
+    Long version();
 
     @ManyToOne(column = NativeNames.TEXT_NR, references = UcText.NativeNames.TEXT_NR)
     UcText joinUcText();

@@ -40,7 +40,8 @@ final class ScoutPostgres {
                             text_nr BIGINT REFERENCES uc_text,
                             status_uid BIGINT NOT NULL,
                             created_at TIMESTAMP NOT NULL DEFAULT now(),
-                            changed_at TIMESTAMP);
+                            changed_at TIMESTAMP,
+                            version BIGINT NOT NULL DEFAULT 0);
                         CREATE TABLE role (role_nr BIGINT PRIMARY KEY, "user" VARCHAR(50) NOT NULL);
                         CREATE TABLE uc_role (uc_role_nr BIGSERIAL PRIMARY KEY, uc_nr BIGINT NOT NULL REFERENCES uc, role_nr BIGINT NOT NULL REFERENCES role);
                         """);

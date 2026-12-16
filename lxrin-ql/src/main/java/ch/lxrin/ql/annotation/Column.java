@@ -29,4 +29,11 @@ public @interface Column {
 
     /** Whether the column is written by {@code UPDATE}s of the repository. */
     boolean updatable() default true;
+
+    /**
+     * The values of the column are unique, e.g. an invoice number. LxrinQL does not check it when saving: the
+     * database enforces it with a unique constraint. The flag is in {@code ColumnModel.unique()} for tools that
+     * create or check the schema.
+     */
+    boolean unique() default false;
 }

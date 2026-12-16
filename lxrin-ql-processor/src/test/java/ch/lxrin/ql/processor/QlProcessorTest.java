@@ -33,6 +33,8 @@ class QlProcessorTest {
                     interface NativeNames { String UC_NR = "uc_nr"; }
                     @Id @Sequence @Column(NativeNames.UC_NR) Long ucNr();
                     @Column(notNull = true) String displayName();
+                    @Column(value = "invoice_no", notNull = true, length = 30, unique = true) String invoiceNo();
+                    @Version @Column(notNull = true) Long version();
                     void setKey(Long key);
                     void setDisplayName(String name);
                     default String label() { return displayName(); }
@@ -40,8 +42,10 @@ class QlProcessorTest {
                 """);
         assertEquals("", r.errors());
         String model = r.source("p/Uc_.java");
-        assertTrue(model.contains(".column(\"displayName\", \"display_name\", java.lang.String.class, true, 0, false, true, true)"), model);
+        assertTrue(model.contains(".column(\"displayName\", \"display_name\", java.lang.String.class, true, 0, false, true, true, false)"), model);
+        assertTrue(model.contains(".column(\"invoiceNo\", \"invoice_no\", java.lang.String.class, true, 30, false, true, true, true)"), model);
         assertTrue(model.contains(".sequence(\"\")"), model);
+        assertTrue(model.contains(".version(\"version\")"), model);
         assertTrue(model.contains("public final ch.lxrin.ql.model.QlColumn<java.lang.Long> ucNr;"), model);
         String entity = r.source("p/Uc_Entity.java");
         assertTrue(entity.contains("public void setKey(java.lang.Long key) {\n        qlSet(0, key);"), entity);
@@ -71,6 +75,24 @@ class QlProcessorTest {
         assertTrue(errors.contains("setNam(..) sets no column"), errors);
         assertTrue(errors.contains("setName(..) takes a java.lang.String"), errors);
         assertTrue(errors.contains("something() is neither a @Column"), errors);
+    }
+
+    @Test
+    void versionRules() throws IOException {
+        Result r = compile("""
+                @QlTable("uc")
+                public interface Uc {
+                    @Id @Version @Column("uc_nr") Long ucNr();
+                    @Version @Column("v1") Integer v1();
+                    @Version @Column("v2") Long v2();
+                    @Version @Column("v3") Long v3();
+                    @Version Long v4();
+                }
+                """);
+        String errors = r.errors();
+        assertTrue(errors.contains("@Version belongs on a Long column that is not the @Id"), errors);
+        assertTrue(errors.contains("Only one @Version column per table; v2() is already the @Version"), errors);
+        assertTrue(errors.contains("@Version needs @Column on the same method"), errors);
     }
 
     @Test

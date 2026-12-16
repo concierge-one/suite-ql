@@ -200,6 +200,7 @@ public final class Entities {
         if (!changed.isEmpty()) {
             batch(changed, Entities::updateSql, "update", true);
             for (EntityObject<E> o : changed) {
+                incrementVersion(o);
                 o.markPersisted();
             }
         }
@@ -283,6 +284,7 @@ public final class Entities {
 
     private static SqlBuilder insertSql(EntityObject<?> o) {
         EntityModel<?> model = o.qlModel();
+        model.version().ifPresent(v -> o.qlSet(v.index(), 0L)); // a new row starts at version 0
         List<ColumnModel<?>> columns = insertColumns(o);
         SqlBuilder sql = new SqlBuilder().append("INSERT INTO ").appendTable(model.schema(), model.table());
         if (columns.isEmpty()) {
@@ -310,7 +312,7 @@ public final class Entities {
         BitSet changed = o.qlChanged();
         List<ColumnModel<?>> result = new ArrayList<>();
         for (ColumnModel<?> c : o.qlModel().columns()) {
-            if (c.updatable() && changed.get(c.index())) {
+            if (c.updatable() && changed.get(c.index()) && !isVersion(o.qlModel(), c)) {
                 result.add(c);
             }
         }
@@ -323,8 +325,9 @@ public final class Entities {
         }
         int rows = QlExecutor.update(updateSql(o).toSql(), "update");
         if (rows == 0) {
-            throw new QlException("{} with key {} does not exist (anymore)", o.qlModel().type().getSimpleName(), o.qlPersistedKey());
+            throw notUpdated(o);
         }
+        incrementVersion(o);
         o.markPersisted();
         return true;
     }
@@ -342,7 +345,41 @@ public final class Entities {
             ColumnModel<?> c = columns.get(i);
             sql.appendIdentifier(c.nativeName()).append(" = ").appendBind(o.qlValues()[c.index()], c.javaType());
         }
-        return sql.append(" WHERE ").appendIdentifier(id.nativeName()).append(" = ").appendBind(o.qlPersistedKey(), id.javaType());
+        ColumnModel<?> version = model.version().orElse(null);
+        if (version != null) {
+            sql.append(", ").appendIdentifier(version.nativeName()).append(" = ").appendIdentifier(version.nativeName()).append(" + 1");
+        }
+        sql.append(" WHERE ").appendIdentifier(id.nativeName()).append(" = ").appendBind(o.qlPersistedKey(), id.javaType());
+        if (version != null) {
+            sql.append(" AND ").appendIdentifier(version.nativeName());
+            if (o.qlPersistedVersion() == null) {
+                sql.append(" IS NULL");
+            }
+            else {
+                sql.append(" = ").appendBind(o.qlPersistedVersion(), Long.class);
+            }
+        }
+        return sql;
+    }
+
+    private static boolean isVersion(EntityModel<?> model, ColumnModel<?> column) {
+        return model.version().map(v -> v.index() == column.index()).orElse(false);
+    }
+
+    /** After a successful update: the entity carries the version the row now has. */
+    private static void incrementVersion(EntityObject<?> o) {
+        o.qlModel().version().ifPresent(v -> {
+            Long loaded = (Long) o.qlPersistedVersion();
+            o.qlLoad(v.index(), loaded == null ? 1L : loaded + 1);
+        });
+    }
+
+    private static QlException notUpdated(EntityObject<?> o) {
+        EntityModel<?> model = o.qlModel();
+        if (model.version().isPresent()) {
+            return new QlOptimisticLockException(model.table(), o.qlPersistedKey(), o.qlPersistedVersion());
+        }
+        return new QlException("{} with key {} does not exist (anymore)", model.type().getSimpleName(), o.qlPersistedKey());
     }
 
     private static <E> void batch(List<EntityObject<E>> objects, Function<EntityObject<?>, SqlBuilder> render, String kind,
@@ -359,8 +396,7 @@ public final class Entities {
             if (requireRow) {
                 for (int i = 0; i < counts.length; i++) {
                     if (counts[i] == 0) {
-                        EntityObject<E> o = owners.get(group.getKey()).get(i);
-                        throw new QlException("{} with key {} does not exist (anymore)", o.qlModel().type().getSimpleName(), o.qlPersistedKey());
+                        throw notUpdated(owners.get(group.getKey()).get(i));
                     }
                 }
             }

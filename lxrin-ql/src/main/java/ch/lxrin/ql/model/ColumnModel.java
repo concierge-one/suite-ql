@@ -12,8 +12,9 @@ package ch.lxrin.ql.model;
  * @param id         whether this is the main column (primary key)
  * @param insertable written by repository inserts
  * @param updatable  written by repository updates
+ * @param unique     the values are unique ({@code @Column(unique = true)}); enforced by the database, not checked by LxrinQL
  * @param <T>        the Java type
  */
 public record ColumnModel<T>(int index, String property, String nativeName, Class<T> javaType, boolean notNull, int length,
-                             boolean id, boolean insertable, boolean updatable) {
+                             boolean id, boolean insertable, boolean updatable, boolean unique) {
 }

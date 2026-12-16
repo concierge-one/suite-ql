@@ -41,7 +41,11 @@ final class Sources {
         for (Column c : d.columns()) {
             s.append("            .column(").append(lit(c.property())).append(", ").append(lit(c.nativeName())).append(", ")
                     .append(c.type()).append(".class, ").append(c.notNull()).append(", ").append(c.length()).append(", ")
-                    .append(c.id()).append(", ").append(c.insertable()).append(", ").append(c.updatable()).append(")\n");
+                    .append(c.id()).append(", ").append(c.insertable()).append(", ").append(c.updatable()).append(", ")
+                    .append(c.unique()).append(")\n");
+        }
+        if (d.version() != null) {
+            s.append("            .version(").append(lit(d.version())).append(")\n");
         }
         for (Relation r : d.relations()) {
             s.append("            .relation(").append(lit(r.name())).append(", ch.lxrin.ql.model.RelationKind.").append(r.kind()).append(", ")

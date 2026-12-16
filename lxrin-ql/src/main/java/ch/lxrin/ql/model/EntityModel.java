@@ -30,6 +30,7 @@ public final class EntityModel<E> {
     private final List<RelationModel> relations;
     private final Map<String, ColumnModel<?>> columnsByName;
     private final ColumnModel<?> id;
+    private final ColumnModel<?> version;
     private final Supplier<? extends EntityObject<E>> entityFactory;
     private final Function<String, ? extends QlEntity<E>> aliasFactory;
 
@@ -52,6 +53,16 @@ public final class EntityModel<E> {
         }
         this.columnsByName = Collections.unmodifiableMap(byName);
         this.id = idColumn;
+        if (b.version != null) {
+            ColumnModel<?> v = byName.get(b.version);
+            if (v == null || v.javaType() != Long.class || v.id()) {
+                throw new IllegalArgumentException("@Version " + b.version + " of " + type.getName() + " must be a Long column that is not the @Id");
+            }
+            this.version = v;
+        }
+        else {
+            this.version = null;
+        }
         this.sequence = b.sequence == null ? null
                 : b.sequence.isEmpty() ? table + "_" + idColumn.nativeName() + "_seq" : b.sequence;
     }
@@ -106,6 +117,11 @@ public final class EntityModel<E> {
         return Optional.ofNullable(id);
     }
 
+    /** The {@code @Version} column, if any: {@code bigint NOT NULL DEFAULT 0} in the database. */
+    public Optional<ColumnModel<?>> version() {
+        return Optional.ofNullable(version);
+    }
+
     /** The {@code @Id} column; fails for entities without one. */
     public ColumnModel<?> requireId() {
         if (id == null) {
@@ -139,6 +155,7 @@ public final class EntityModel<E> {
         private final String table;
         private String schema = "";
         private String sequence;
+        private String version;
         private Class<? extends QlEntityListener<?>> listener = QlEntityListener.None.class;
         private final List<ColumnModel<?>> columns = new ArrayList<>();
         private final List<RelationModel> relations = new ArrayList<>();
@@ -162,6 +179,12 @@ public final class EntityModel<E> {
             return this;
         }
 
+        /** Marks the column with the given native name as {@code @Version}. */
+        public Builder<E> version(String nativeName) {
+            this.version = nativeName;
+            return this;
+        }
+
         /** Sets the listener. */
         public Builder<E> listener(Class<? extends QlEntityListener<?>> listener) {
             this.listener = listener;
@@ -170,9 +193,16 @@ public final class EntityModel<E> {
 
         /** Adds a column. */
         public <T> Builder<E> column(String property, String nativeName, Class<T> javaType, boolean notNull, int length,
-                                     boolean id, boolean insertable, boolean updatable) {
-            columns.add(new ColumnModel<>(columns.size(), property, nativeName, javaType, notNull, length, id, insertable, updatable));
+                                     boolean id, boolean insertable, boolean updatable, boolean unique) {
+            columns.add(new ColumnModel<>(columns.size(), property, nativeName, javaType, notNull, length, id, insertable, updatable,
+                    unique));
             return this;
+        }
+
+        /** Adds a column that is not unique; used by code generated before {@code unique} existed. */
+        public <T> Builder<E> column(String property, String nativeName, Class<T> javaType, boolean notNull, int length,
+                                     boolean id, boolean insertable, boolean updatable) {
+            return column(property, nativeName, javaType, notNull, length, id, insertable, updatable, false);
         }
 
         /** Adds a relation. */

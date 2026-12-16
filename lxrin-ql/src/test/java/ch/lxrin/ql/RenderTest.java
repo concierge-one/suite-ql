@@ -27,6 +27,7 @@ import static ch.lxrin.ql.QL.ne;
 import static ch.lxrin.ql.QL.or;
 import static ch.lxrin.ql.QL.when;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -123,7 +124,7 @@ class RenderTest {
                 .setNull(uc.textNr)
                 .where(eq(uc.ucNr, b.get("nr"))));
         RenderedSql sql = update.render();
-        assertEquals("UPDATE uc u SET name = ?, text_nr = ? WHERE u.uc_nr = ?", sql.sql());
+        assertEquals("UPDATE uc u SET name = ?, text_nr = ?, version = u.version + 1 WHERE u.uc_nr = ?", sql.sql());
         assertEquals(java.util.Arrays.asList("Neu", null, 7L), sql.values());
 
         var delete = QL.createDelete(uc, (c, b) -> c.where(eq(uc.active, false)));
@@ -131,10 +132,21 @@ class RenderTest {
     }
 
     @Test
+    void versionIsIncrementedUnlessSetAndOnlyWhereDeclared() {
+        var explicit = QL.createUpdate(uc, (c, b) -> c.set(uc.version, 5L).where(eq(uc.ucNr, 1L)));
+        assertEquals("UPDATE uc u SET version = ? WHERE u.uc_nr = ?", explicit.toString());
+
+        var noVersion = QL.createUpdate(ucText, (c, b) -> c.set(ucText.text, "x").where(eq(ucText.textNr, 1L)));
+        assertEquals("UPDATE uc_text t SET text = ? WHERE t.text_nr = ?", noVersion.toString());
+        assertEquals("version", Uc_.MODEL.version().orElseThrow().nativeName());
+        assertTrue(UcText_.MODEL.version().isEmpty());
+    }
+
+    @Test
     void writesWithoutWhereAreRefused() {
         var update = QL.createUpdate(uc, (c, b) -> c.set(uc.name, "x"));
         assertThrows(IllegalStateException.class, update::render);
-        assertEquals("UPDATE uc u SET name = ?", update.all().toString());
+        assertEquals("UPDATE uc u SET name = ?, version = u.version + 1", update.all().toString());
         assertThrows(IllegalStateException.class, () -> QL.createDelete(uc, (c, b) -> {
         }).render());
     }
@@ -155,5 +167,8 @@ class RenderTest {
         assertEquals(3, model.relations().size());
         assertTrue(model.column("name").orElseThrow().notNull());
         assertEquals(200, model.column("name").orElseThrow().length());
+        assertTrue(model.column("name").orElseThrow().unique());
+        assertFalse(model.column("text_nr").orElseThrow().unique());
+        assertFalse(model.requireId().unique());
     }
 }

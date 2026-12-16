@@ -1,5 +1,14 @@
 # Changelog
 
+## 4.0.1 (unreleased)
+
+- `@Column(unique = true)` marks a column whose values are unique; `ColumnModel.unique()` exposes it to schema
+  tools. LxrinQL does not check it, the database enforces it with a unique constraint.
+- `@Version` for optimistic locking, on one `Long` column per table. Repository inserts set it to 0; repository
+  updates (`save`, `saveAll`) write `version = version + 1 WHERE <id> = ? AND version = ?` and throw
+  `QlOptimisticLockException` (table, key) when no row matches; the entity then carries the new version.
+  `QL.createUpdate(..)` increments it without checking. `EntityModel.version()` exposes the column to schema tools.
+
 ## 4.0.0 (unreleased)
 
 LxrinQL is rebuilt for Eclipse Scout 26.2 and PostgreSQL. Nothing of 3.x is kept; the modules are now

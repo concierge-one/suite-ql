@@ -81,7 +81,7 @@ public final class QlProcessor extends AbstractProcessor {
     // ================================================================================================ model
 
     record Column(ExecutableElement method, int index, String property, String nativeName, String type, boolean notNull, int length,
-                  boolean id, boolean insertable, boolean updatable) {
+                  boolean id, boolean insertable, boolean updatable, boolean unique) {
     }
 
     record Relation(ExecutableElement method, int index, String name, String kind, TypeElement target, String returnType,
@@ -92,7 +92,7 @@ public final class QlProcessor extends AbstractProcessor {
     }
 
     record Definition(TypeElement type, String packageName, String flatName, String table, String schema, String sequence,
-                      String listener, List<Column> columns, List<Relation> relations, List<Accessor> accessors) {
+                      String version, String listener, List<Column> columns, List<Relation> relations, List<Accessor> accessors) {
     }
 
     private Definition read(TypeElement type) {
@@ -115,6 +115,7 @@ public final class QlProcessor extends AbstractProcessor {
         Map<String, Column> byNative = new LinkedHashMap<>();
         String sequence = null;
         Column id = null;
+        Column version = null;
 
         for (ExecutableElement m : methods) {
             AnnotationMirror column = annotation(m, ANNOTATION_PACKAGE + "Column");
@@ -156,7 +157,21 @@ public final class QlProcessor extends AbstractProcessor {
                 sequence = string(seq, "value", "");
             }
             Column c = new Column(m, columns.size(), property, nativeName, javaType, bool(column, "notNull", false) || isId,
-                    integer(column, "length", 0), isId, bool(column, "insertable", true), bool(column, "updatable", true));
+                    integer(column, "length", 0), isId, bool(column, "insertable", true), bool(column, "updatable", true),
+                    bool(column, "unique", false));
+            if (annotation(m, ANNOTATION_PACKAGE + "Version") != null) {
+                if (!javaType.equals("java.lang.Long") || isId) {
+                    error(m, "@Version belongs on a Long column that is not the @Id, e.g. '@Version @Column(\"version\") Long version();'");
+                    ok = false;
+                }
+                else if (version != null) {
+                    error(m, "Only one @Version column per table; " + version.property() + "() is already the @Version");
+                    ok = false;
+                }
+                else {
+                    version = c;
+                }
+            }
             if (isId) {
                 if (id != null) {
                     error(m, "Only one @Id column per table; " + id.property() + "() is already the @Id");
@@ -183,6 +198,11 @@ public final class QlProcessor extends AbstractProcessor {
             if (annotation(m, ANNOTATION_PACKAGE + "Column") != null) {
                 continue;
             }
+            if (annotation(m, ANNOTATION_PACKAGE + "Version") != null) {
+                error(m, "@Version needs @Column on the same method");
+                ok = false;
+                continue;
+            }
             String name = m.getSimpleName().toString();
             Relation relation = relation(m, relations.size(), byNative, id);
             if (relation != null) {
@@ -206,7 +226,8 @@ public final class QlProcessor extends AbstractProcessor {
             return null;
         }
         String pkg = packageName(type);
-        return new Definition(type, pkg, flatName(type), tableName, string(table, "schema", ""), sequence, listener, columns, relations, accessors);
+        return new Definition(type, pkg, flatName(type), tableName, string(table, "schema", ""), sequence,
+                version == null ? null : version.nativeName(), listener, columns, relations, accessors);
     }
 
     private boolean hasRelationAnnotation(ExecutableElement m) {

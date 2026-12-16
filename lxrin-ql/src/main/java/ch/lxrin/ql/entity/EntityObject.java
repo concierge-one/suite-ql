@@ -25,6 +25,7 @@ public abstract class EntityObject<E> {
     private final Object[] relations;
     private boolean persisted;
     private Object persistedKey;
+    private Object persistedVersion;
 
     /** Used by generated code. */
     protected EntityObject(EntityModel<E> model) {
@@ -100,6 +101,15 @@ public abstract class EntityObject<E> {
         return persistedKey;
     }
 
+    Object qlPersistedVersion() {
+        return persistedVersion;
+    }
+
+    /** Sets a value without marking it changed. */
+    void qlLoad(int index, Object value) {
+        values[index] = value;
+    }
+
     Object qlValue(RelationModel relation) {
         return model.column(relation.localColumn(model)).map(c -> values[c.index()]).orElse(null);
     }
@@ -108,12 +118,14 @@ public abstract class EntityObject<E> {
         persisted = true;
         changed.clear();
         persistedKey = model.id().map(c -> values[c.index()]).orElse(null);
+        persistedVersion = model.version().map(c -> values[c.index()]).orElse(null);
         Arrays.fill(relations, null);
     }
 
     void markDeleted() {
         persisted = false;
         persistedKey = null;
+        persistedVersion = null;
         changed.set(0, values.length);
     }
 
