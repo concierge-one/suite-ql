@@ -1,16 +1,16 @@
-// Common Java setup: Java 17 bytecode, UTF-8, strict javadoc, JUnit Platform.
+// Common Java setup: Java 25 bytecode (Eclipse Scout 26.2 requires Java 25), UTF-8, strict javadoc, JUnit Platform.
 plugins {
     `java-library`
 }
 
 java {
-    toolchain.languageVersion.set(JavaLanguageVersion.of(17))
+    toolchain.languageVersion.set(JavaLanguageVersion.of(25))
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
-    options.release.set(17)
-    options.compilerArgs.addAll(listOf("-Xlint:all,-serial,-processing,-options", "-parameters"))
+    options.release.set(25)
+    options.compilerArgs.addAll(listOf("-Xlint:all,-serial,-processing,-options,-this-escape", "-parameters"))
 }
 
 tasks.withType<Javadoc>().configureEach {

@@ -4,5 +4,5 @@ plugins {
 
 dependencies {
     implementation(libs.vanniktech.publish.plugin)
-    implementation(libs.plugin.publish.plugin)
+    implementation(libs.jandex)
 }

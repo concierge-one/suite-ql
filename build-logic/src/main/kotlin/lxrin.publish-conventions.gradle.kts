@@ -43,12 +43,3 @@ mavenPublishing {
     }
 }
 
-// A file repository inside the build, used by the consumer integration tests (Maven and Gradle example projects).
-publishing {
-    repositories {
-        maven {
-            name = "integrationTest"
-            url = uri(rootProject.layout.buildDirectory.dir("it-repo"))
-        }
-    }
-}
