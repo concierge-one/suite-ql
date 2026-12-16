@@ -19,7 +19,7 @@ mavenPublishing {
         name.set(project.name)
         description.set(provider { project.description })
         inceptionYear.set("2024")
-        url.set("https://github.com/noebachofner/Lxrin-QL")
+        url.set("https://github.com/concierge-one/suite-ql")
         licenses {
             license {
                 name.set("MIT License")
@@ -36,9 +36,9 @@ mavenPublishing {
             }
         }
         scm {
-            url.set("https://github.com/noebachofner/Lxrin-QL")
-            connection.set("scm:git:https://github.com/noebachofner/Lxrin-QL.git")
-            developerConnection.set("scm:git:ssh://git@github.com/noebachofner/Lxrin-QL.git")
+            url.set("https://github.com/concierge-one/suite-ql")
+            connection.set("scm:git:https://github.com/concierge-one/suite-ql.git")
+            developerConnection.set("scm:git:ssh://git@github.com/concierge-one/suite-ql.git")
         }
     }
 }
