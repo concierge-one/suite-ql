@@ -1,5 +1,5 @@
 # Builds and tests every module on pushes and pull requests. The integration tests need Docker
-# (Testcontainers) and Maven (example consumer project); both are available on GitHub's Ubuntu runners.
+# (Testcontainers), which is available on GitHub's Ubuntu runners.
 name: Build
 
 on:
@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: 25
 
       - uses: gradle/actions/setup-gradle@v4
 

@@ -1,5 +1,28 @@
 # Changelog
 
+## 4.0.0 (unreleased)
+
+LxrinQL is rebuilt for Eclipse Scout 26.2 and PostgreSQL. Nothing of 3.x is kept; the modules are now
+`lxrin-ql` and `lxrin-ql-processor`. Java 25 is required, as for Scout 26.2.
+
+- Tables are defined in code: an interface annotated with `@QlTable`, with a nested `NativeNames`, one
+  `@Column` method per column (`String name()`, `Long nr()`), `@Id`/`@Sequence` for the main column,
+  relations (`@ManyToOne`, `@OneToOne`, `@OneToMany`, `@ManyToMany`) and setters (`void setName(String)`,
+  `void setKey(Long)`).
+- The annotation processor generates the query model `Uc_` (`new Uc_("u")`) and the entity implementation.
+- Statements: `QL.selectInto(..)` into Scout table data (honours `maxRowCount`), `QL.createContribution(..)`
+  with `uniqueResult()`, `list()`, `list(row -> ..)`, `firstResult()`, `forEach(..)`, `count()`, `exists()`,
+  `QL.createUpdate(..)`, `QL.createDelete(..)`, `Binds` (also prepared outside and passed in), joins with
+  `joinImplicit(..)`, `leftOuterJoinImplicit(..)` and `join(condition)`.
+- `AbstractQlRepository`: `createEntity()`, `createKey()`, `save(..)`, `saveAll(..)`, `findByKey(..)`, `delete(..)`.
+- `QlEntityListener` per entity, configured with `@QlTable(listener = ..)`: `before*`/`after*` for inserts,
+  updates and deletes of the repository and for `createUpdate`/`createDelete`.
+- Statements run on the connection of the current Scout transaction. Logging and tracing are off unless
+  configured: `lxrin.ql.log.sql`, `lxrin.ql.log.binds`, `lxrin.ql.log.slowQueryMillis`, `lxrin.ql.debug` and
+  `IQlDebugListener` beans.
+- Removed: the code generator from a database schema, the Gradle and Maven plugins, the Spring module, the audit
+  module, the README and the 3.x documentation.
+
 ## 3.2.1
 
 ### Generated repositories are registered under Spring Boot DevTools
